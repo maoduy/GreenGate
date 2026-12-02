@@ -385,15 +385,28 @@ def _parse_minutes(cell):
     return int(round(n))
 
 
+def _extra_domains(cell):
+    """Column E of websites: the CDN / resource domains a listed site needs, in one cell,
+    separated by commas, semicolons, spaces or line breaks. Allowed like column A, but they
+    carry no budget or hours of their own (one CDN often serves several listed sites)."""
+    return [t for t in re.split(r"[,;\s]+", cell or "") if t and not _not_a_rule(t) and "." in t]
+
+
 def _sites_with_limits(text):
-    """-> (sites, limits, site_windows). Column C = minutes/day, column D = hours (§3)."""
+    """-> (sites, limits, site_windows). Column C = minutes/day, column D = hours (§3),
+    column E = extra domains (allowed, no limits)."""
     sites, limits, windows = [], {}, {}
     for row in csv.reader(io.StringIO(text)):
         if not row:
             continue
         v = row[0].strip()
+        extras = _extra_domains(row[4]) if len(row) > 4 else []
+        if not v:                           # a row with only column E filled: still allowed
+            sites.extend(extras)
+            continue
         if _not_a_rule(v):
             continue
+        sites.extend(extras)
         mins = _parse_minutes(row[2] if len(row) > 2 else "")
         hours = (row[3] if len(row) > 3 else "").strip()
         win = []

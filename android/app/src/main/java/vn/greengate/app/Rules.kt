@@ -90,11 +90,23 @@ class Rules(
         fun build(websites: String?, youtube: String?, blocked: String?, apps: String?, settings: String?,
                   overrides: Map<String, String> = emptyMap()): Rules {
             val allowed = HashSet<String>()
-            for (r in firstCol(websites)) {
-                val v = r[0].trim()
-                if (v == "*" || v == "**") continue
+            fun allow(v: String) {
                 val (kind, dom) = normSite(v)
                 allowed.add(if (kind == "path") dom.substringBefore("/") else dom)   // DNS has no paths
+            }
+            for (r in firstCol(websites)) {
+                val v = r[0].trim()
+                if (v != "*" && v != "**") allow(v)
+            }
+            // column E: CDN / resource domains of the row's site, one cell, comma/space separated.
+            // A row may fill only column E (column A blank). Header rows are skipped.
+            for (r in Csv.parse(websites ?: "")) {
+                if (r.size < 5) continue
+                val a = r[0].trim()
+                if (a.isNotEmpty() && (a.startsWith("#") || a.lowercase() in HEADERS || Regex("[\\s(\\[]").containsMatchIn(a))) continue
+                for (t in r[4].split(Regex("[,;\\s]+"))) {
+                    if ("." in t && !Regex("[\\s(\\[#]").containsMatchIn(t) && t.lowercase() !in HEADERS) allow(t)
+                }
             }
             val blockedSet = HashSet<String>()
             for (r in firstCol(blocked)) {

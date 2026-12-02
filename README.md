@@ -32,7 +32,7 @@ Mẫu Google Sheet: tạo bảng tính mới với các tab `websites`, `youtube
 
 | Tab | Nội dung |
 |---|---|
-| `websites` | Trang được phép (hoặc có giới hạn): cột A trang, C phút/ngày, D khung giờ. Dòng `*` = tổng thời gian/ngày. |
+| `websites` | Trang được phép (hoặc có giới hạn): cột A trang, C phút/ngày, D khung giờ, E tên miền phụ (CDN, tài nguyên của trang; nhiều tên miền trong một ô, cách nhau bằng dấu phẩy). Dòng `*` = tổng thời gian/ngày. |
 | `youtube` | Kênh YouTube được phép (`@handle`, id hoặc link). |
 | `blocked` | Luôn chặn (tên miền hoặc đường dẫn). |
 | `apps` | Ứng dụng chặn/giới hạn (`roblox.exe`, `com.google.android.youtube`). |

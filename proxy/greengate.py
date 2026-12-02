@@ -392,9 +392,17 @@ def _extra_domains(cell):
     return [t for t in re.split(r"[,;\s]+", cell or "") if t and not _not_a_rule(t) and "." in t]
 
 
-def _sites_with_limits(text):
+def _is_zero(cell):
+    """Column C written as 0 ('0', '0 phút', '0h'): the site gets no time at all, i.e. it is
+    turned off. Blank stays 'no limit'."""
+    c = (cell or "").strip()
+    return bool(re.search(r"\d", c)) and _parse_minutes(c) == 0
+
+
+def _sites_with_limits(text, zero=None):
     """-> (sites, limits, site_windows). Column C = minutes/day, column D = hours (§3),
-    column E = extra domains (allowed, no limits)."""
+    column E = extra domains (allowed, no limits). A site whose column C is 0 is added to
+    `zero` (when given): it is blocked like a `blocked` tab entry, in both modes."""
     sites, limits, windows = [], {}, {}
     for row in csv.reader(io.StringIO(text)):
         if not row:
@@ -421,6 +429,11 @@ def _sites_with_limits(text):
             continue
         sites.append(v)
         kind, dom = _norm_site(v)
+        if kind == "domain" and zero is not None and _is_zero(row[2] if len(row) > 2 else ""):
+            zero.add(dom)
+            if dom == "youtube.com":        # all of YouTube, as settings youtube = block does
+                zero.update(YT_BLOCK_HOSTS)
+            continue
         if kind == "domain":
             if mins:
                 limits[dom] = mins
@@ -517,7 +530,8 @@ def refresh():
     opt = optional_tab_urls(gids)
     try:
         sites_text = _fetch(sites_url)
-        sites, limits, site_windows = _sites_with_limits(sites_text)
+        zero = set()
+        sites, limits, site_windows = _sites_with_limits(sites_text, zero)
         chans_text = _fetch(chans_url) if chans_url else ""
         probe = _fetch(opt["_probe"]) if opt["_probe"] else None
         texts = {}
@@ -548,6 +562,7 @@ def refresh():
     for err in settings.errors:
         log("settings: " + err)
     blocked_d, blocked_p = _blocked_list(texts["blocked"]) if present("blocked", texts["blocked"]) else (set(), [])
+    blocked_d |= zero                     # websites rows with 0 minutes/day
     apps = _apps_list(texts["apps"]) if present("apps", texts["apps"]) else []
     try:
         windows = timewindow.parse(settings.schedule)

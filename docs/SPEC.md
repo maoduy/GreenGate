@@ -22,7 +22,7 @@ First row of every tab is a header and is ignored. `#` starts a comment. Blank r
 
 | Tab | Columns | Meaning |
 |---|---|---|
-| `websites` | A site, B note, C minutes/day, D hours, E extra domains | Allowed sites (whitelist mode) or sites with a time budget (both modes). `*` row = whole-internet budget. Site = `domain` (covers subdomains) or `domain/path`. D = time window, see §3. E = the CDN / resource domains the site needs, in one cell separated by commas, spaces or line breaks; they are allowed like column A but carry no budget or hours of their own (a CDN is often shared by several sites). A row may fill only E. |
+| `websites` | A site, B note, C minutes/day, D hours, E extra domains | Allowed sites (whitelist mode) or sites with a time budget (both modes). `*` row = whole-internet budget. Site = `domain` (covers subdomains) or `domain/path`. D = time window, see §3. E = the CDN / resource domains the site needs, in one cell separated by commas, spaces or line breaks; they are allowed like column A but carry no budget or hours of their own (a CDN is often shared by several sites). A row may fill only E. C = 0 (written as a number, not blank) turns the site off: it is blocked like a `blocked` entry, in both modes; `youtube.com` = 0 blocks all of YouTube as `youtube = block` does. Blank C = no limit. The `*` row ignores 0. |
 | `youtube` | A channel (`@handle`, `UC...` id or URL), B.. free | Allowed YouTube channels. |
 | `blocked` | A site, B note | Always blocked, in both modes. Overrides `websites` (a path inside an allowed domain can be blocked). |
 | `apps` | A package or exe name, B `chặn`/`block` or minutes, C hours | Blocked / limited apps. Android package names (`com.google.android.youtube`) or Windows exe names (`roblox.exe`). |

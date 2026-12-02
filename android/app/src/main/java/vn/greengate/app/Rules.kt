@@ -109,6 +109,15 @@ class Rules(
                 }
             }
             val blockedSet = HashSet<String>()
+            // column C = 0 minutes/day (blank is "no limit"): the site is turned off, like `blocked`
+            for (r in firstCol(websites)) {
+                val c = if (r.size > 2) r[2].trim() else ""
+                if (!Regex("\\d").containsMatchIn(c) || Regex("[1-9]").containsMatchIn(c)) continue
+                val (kind, dom) = normSite(r[0])
+                if (kind != "domain" || dom == "*" || dom == "**") continue
+                blockedSet.add(dom)
+                if (dom == "youtube.com") blockedSet.addAll(YT_DOMAINS + "googlevideo.com" + "youtubekids.com")
+            }
             for (r in firstCol(blocked)) {
                 val (kind, dom) = normSite(r[0])
                 if (kind == "domain") blockedSet.add(dom)          // a blocked *path* cannot be done at DNS level

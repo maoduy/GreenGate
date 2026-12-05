@@ -229,6 +229,7 @@ class Lists:
     settings = policy.Settings()
     keywords = policy.Keywords()
     windows: list = []       # parsed settings.schedule
+    internet_off = False     # websites row "*" with 0 in column C: all web use blocked
     yt_mode = "channels"     # effective: channels | restricted | block | any
     sig = ""                 # fingerprint of the last published lists (log only on change)
     loaded = False
@@ -426,6 +427,8 @@ def _sites_with_limits(text, zero=None):
         if v.strip() in ("*", "**"):        # the whole-internet budget, not a site
             if mins:
                 limits[GLOBAL] = mins
+            elif zero is not None and _is_zero(row[2] if len(row) > 2 else ""):
+                zero.add(GLOBAL)            # "*" = 0: internet turned off (blank = no total limit)
             continue
         sites.append(v)
         kind, dom = _norm_site(v)
@@ -562,6 +565,8 @@ def refresh():
     for err in settings.errors:
         log("settings: " + err)
     blocked_d, blocked_p = _blocked_list(texts["blocked"]) if present("blocked", texts["blocked"]) else (set(), [])
+    internet_off = GLOBAL in zero         # the "*" row set to 0
+    zero.discard(GLOBAL)
     blocked_d |= zero                     # websites rows with 0 minutes/day
     apps = _apps_list(texts["apps"]) if present("apps", texts["apps"]) else []
     try:
@@ -577,7 +582,7 @@ def refresh():
         k, v = _norm_channel(c)
         (i.add(v) if k == "id" else h.add(v))
     extra = {"settings": settings, "blocked": (blocked_d, blocked_p), "apps": apps,
-             "windows": windows, "site_windows": site_windows,
+             "windows": windows, "site_windows": site_windows, "internet_off": internet_off,
              "keywords": policy.Keywords(settings.keywords_extra, settings.keywords_default)}
     # Publish the site list FIRST. host_allowed() fails closed until the first publish, and
     # resolving @handles costs a network round trip each - doing that first left every site
@@ -619,12 +624,13 @@ def _publish(d, p, h, i, limits=None, extra=None):
             L.apps = extra["apps"]
             L.windows = extra["windows"]
             L.site_windows = extra["site_windows"]
+            L.internet_off = extra.get("internet_off", False)
             L.keywords = extra["keywords"]
         L.yt_mode = yt_mode
         L.loaded, L.last_ok, L.last_err = True, time.time(), ""
         sig = json.dumps([sorted(dd), sorted(p), sorted(h), sorted(i), sorted((limits or L.limits).items()),
                           sorted(L.blocked_domains), L.blocked_paths, L.apps, settings.to_dict(),
-                          {k: str(v) for k, v in L.site_windows.items()}], sort_keys=True, default=str)
+                          {k: str(v) for k, v in L.site_windows.items()}, L.internet_off], sort_keys=True, default=str)
         changed = sig != L.sig
         L.sig = sig
     if not changed:
@@ -635,6 +641,7 @@ def _publish(d, p, h, i, limits=None, extra=None):
         f"safesearch={'on' if settings.safesearch else 'off'} categories={','.join(settings.effective_categories()) or '-'}"
         + ("" if settings.deepInspect else " deepInspect=off (listed sites tunnelled)")
         + (f", schedule={settings.schedule}" if settings.schedule else "")
+        + (", INTERNET OFF (* = 0)" if L.internet_off else "")
         + (f", limits: {lim}" if lim else ""))
 
 # ---------------------------------------------------------------- URL log
@@ -1483,8 +1490,11 @@ def site_window_closed(host):
 
 
 def schedule_closed():
+    """Outside settings.schedule, or the internet is turned off ("*" = 0 in websites)."""
     with lock:
-        win = L.windows
+        win, off = L.windows, L.internet_off
+    if off:
+        return True
     if not win:
         return False
     t = time.localtime()
@@ -1500,7 +1510,9 @@ def decide(flow, nav):
         mode, yt_mode, kw, shorts = L.settings.mode, L.yt_mode, L.keywords, L.settings.shorts
     if schedule_closed():
         with lock:
-            sched = L.settings.schedule
+            sched, off = L.settings.schedule, L.internet_off
+        if off:
+            return ("schedule", "Internet đang tắt", "Bố mẹ đã tắt mạng (dòng * = 0 trong Google Sheet)")
         return ("schedule", "Ngoài giờ sử dụng", "Giờ được phép: %s" % sched)
     b = blocked_match(host, path)
     if b:

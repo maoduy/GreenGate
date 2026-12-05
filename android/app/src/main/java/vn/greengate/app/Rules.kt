@@ -26,6 +26,7 @@ class Rules(
     val uploadUrl: String,                     // Apps Script web-app URL (SPEC §8), empty = no upload
     val driveFolder: String,                   // Drive folder link, shown to the parent
     val blockedApps: Set<String>,              // package names from `apps`
+    val internetOff: Boolean,                  // websites row "*" with 0 in column C (blank = no limit)
     val raw: Map<String, String>,              // settings as read
 ) {
     companion object {
@@ -46,7 +47,7 @@ class Rules(
         val DEFAULT_CATEGORIES = setOf("adult", "gambling", "drugs", "weapons", "violence", "malware", "bypass")
 
         val EMPTY = Rules(false, "whitelist", emptySet(), emptySet(), 0, DEFAULT_CATEGORIES, DEFAULT_KEYWORDS,
-            true, "restricted", emptyList(), null, 60, 30, 15, emptyList(), null, "", "", emptySet(), emptyMap())
+            true, "restricted", emptyList(), null, 60, 30, 15, emptyList(), null, "", "", emptySet(), false, emptyMap())
 
         fun normSite(s0: String): Pair<String, String> {   // (kind, value) kind = domain | path
             var s = s0.trim().lowercase(Locale.ROOT)
@@ -118,6 +119,11 @@ class Rules(
                 blockedSet.add(dom)
                 if (dom == "youtube.com") blockedSet.addAll(YT_DOMAINS + "googlevideo.com" + "youtubekids.com")
             }
+            var internetOff = false
+            for (r in firstCol(websites)) {
+                val c = if (r.size > 2) r[2].trim() else ""
+                if (r[0].trim() in setOf("*", "**") && Regex("\\d").containsMatchIn(c) && !Regex("[1-9]").containsMatchIn(c)) internetOff = true
+            }
             for (r in firstCol(blocked)) {
                 val (kind, dom) = normSite(r[0])
                 if (kind == "domain") blockedSet.add(dom)          // a blocked *path* cannot be done at DNS level
@@ -154,7 +160,7 @@ class Rules(
             }
             if (yt != "any") appsSet.addAll(YT_PACKAGES)        // channel filtering is impossible here, so the apps go
             return Rules(true, mode, allowed, blockedSet, channels, cats, kws, safe, yt, sched, schedErr,
-                refresh, retention, shotEvery, shotHours, shotErr, uploadUrl, driveFolder, appsSet, s)
+                refresh, retention, shotEvery, shotHours, shotErr, uploadUrl, driveFolder, appsSet, internetOff, s)
         }
     }
 

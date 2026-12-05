@@ -210,6 +210,7 @@ class GreenGateVpnService : VpnService() {
         val relayHost = try { java.net.URI(Prefs.relayUrl(this)).host?.lowercase() } catch (e: Exception) { null }
         if (r.inSet(Rules.HELPERS, name) || (relayHost != null && (name == relayHost || name.endsWith(".$relayHost")))) return Decision.Allow
         if (!r.loaded) return Decision.Block("chưa tải được danh sách")           // fail closed
+        if (r.internetOff) return Decision.Block("bố mẹ đã tắt mạng (* = 0)")
         if (r.schedule.isNotEmpty() && !TimeWindow.allowedNow(r.schedule)) return Decision.Block("ngoài giờ cho phép")
         if (r.inSet(r.blocked, name)) return Decision.Block("danh sách chặn")
         CategoryLists.match(name, r.categories)?.let { return Decision.Block("danh mục: $it") }
